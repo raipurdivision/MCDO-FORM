@@ -172,6 +172,10 @@ td select{border:1px solid #ccc;padding:4px;font-size:9px;}
 .summary-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;}
 .summary-row label{font-size:11px;font-weight:bold;color:#2c3e50;flex:1;}
 .summary-row input{width:80px;flex-shrink:0;text-align:center;}
+.dn-pair{display:flex;gap:6px;flex-shrink:0;}
+.dn-pair span{display:flex;flex-direction:column;align-items:center;}
+.dn-pair small{font-size:9px;font-weight:bold;color:#1a237e;}
+.summary-row .dn-pair input{width:58px;}
 
 /* ── SIGNATURES ── */
 .sig-section{
@@ -790,45 +794,58 @@ td button:active,.clear-draft-btn:active{transform:translateY(2px) !important;bo
                     </div>
                     <hr style="margin:8px 0;border-color:#b3d9ff;">
                     <div class="summary-row">
-                        <label>Level Crossing (Day):</label>
-                        <input type="number" id="sum_lcDay">
-                    </div>
-                    <div class="summary-row">
-                        <label>Level Crossing (Night):</label>
-                        <input type="number" id="sum_lcNight">
-                    </div>
-                    <div class="summary-row">
-                        <label>Level Crossing KM:</label>
-                        <input type="number" id="sum_lcKM">
+                        <label>Level Crossing:</label>
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="number" id="sum_lcDay" aria-label="Level Crossing Day"></span>
+                            <span><small>Night</small><input type="number" id="sum_lcNight" aria-label="Level Crossing Night"></span>
+                        </div>
                     </div>
                     <hr style="margin:8px 0;border-color:#b3d9ff;">
                     <div class="summary-row">
                         <label>Station Inspection:</label>
-                        <input type="text" id="sum_stationInsp">
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="text" id="sum_stationInspDay" aria-label="Station Inspection Day"></span>
+                            <span><small>Night</small><input type="text" id="sum_stationInspNight" aria-label="Station Inspection Night"></span>
+                        </div>
                     </div>
                     <div class="summary-row">
                         <label>Running Room Inspection:</label>
-                        <input type="text" id="sum_rrInsp">
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="text" id="sum_rrInspDay" aria-label="Running Room Inspection Day"></span>
+                            <span><small>Night</small><input type="text" id="sum_rrInspNight" aria-label="Running Room Inspection Night"></span>
+                        </div>
                     </div>
                     <div class="summary-row">
                         <label>Lobby Inspection:</label>
-                        <input type="number" id="sum_lobbyInsp">
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="text" id="sum_lobbyInspDay" aria-label="Lobby Inspection Day"></span>
+                            <span><small>Night</small><input type="text" id="sum_lobbyInspNight" aria-label="Lobby Inspection Night"></span>
+                        </div>
                     </div>
                     <div class="summary-row">
                         <label>Ambush Check (Total):</label>
-                        <input type="number" id="sum_ambushTotal">
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="number" id="sum_ambushTotalDay" aria-label="Ambush Check (Total) Day"></span>
+                            <span><small>Night</small><input type="number" id="sum_ambushTotalNight" aria-label="Ambush Check (Total) Night"></span>
+                        </div>
+                    </div>
+                    <div class="summary-row">
+                        <label>Shunting Monitoring:</label>
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="number" id="sum_shuntingDay" aria-label="Shunting Monitoring Day"></span>
+                            <span><small>Night</small><input type="number" id="sum_shuntingNight" aria-label="Shunting Monitoring Night"></span>
+                        </div>
+                    </div>
+                    <div class="summary-row">
+                        <label>Loco Failure Attended:</label>
+                        <div class="dn-pair">
+                            <span><small>Day</small><input type="text" id="sum_locoFailureDay" aria-label="Loco Failure Attended Day"></span>
+                            <span><small>Night</small><input type="text" id="sum_locoFailureNight" aria-label="Loco Failure Attended Night"></span>
+                        </div>
                     </div>
                     <div class="summary-row">
                         <label>Derailment/Accident/Unusual Attended:</label>
                         <input type="text" id="sum_derailment">
-                    </div>
-                    <div class="summary-row">
-                        <label>Shunting Monitoring:</label>
-                        <input type="number" id="sum_shunting">
-                    </div>
-                    <div class="summary-row">
-                        <label>Loco Failure Attended:</label>
-                        <input type="text" id="sum_locoFailure">
                     </div>
                     <div class="summary-row">
                         <label>No. of Signal Put Back O/A of Train:</label>
@@ -1471,7 +1488,17 @@ function syncPage2Headers() {
 // ═══════════════════════════════════════════════════════════
 function gv(id){ const el=document.getElementById(id); return el?el.value.trim():''; }
 
+// Day + Night total for the sheet (shows "D / N" if a box holds non-numeric text)
+function dayNightTotal(d, n) {
+    if (!d && !n) return '';
+    const a = Number(d || 0), b = Number(n || 0);
+    return (isNaN(a) || isNaN(b)) ? dayNightText(d, n) : String(a + b);
+}
+function dayNightText(d, n) { return (d || n) ? (d || '-') + ' / ' + (n || '-') : ''; }
+
+
 function collectAllData() {
+    syncAllSigDropdowns();   // also covers voice typing / restored drafts
     const lpRows = [];
     document.querySelectorAll('#lpBody tr').forEach(tr => {
         lpRows.push({
@@ -1549,11 +1576,11 @@ function collectAllData() {
             spmDone: gv('sum_spmDone') || gv('spmRowCount'), cvvrsDone: gv('sum_cvvrsDone') || gv('cvvrsRowCount'),
             overdueA: gv('sum_overdueA'), overdueB: gv('sum_overdueB'), overdueC: gv('sum_overdueC'),
             overdueReason: gv('sum_overdueReason'),
-            lcDay: gv('sum_lcDay'), lcNight: gv('sum_lcNight'), lcKM: gv('sum_lcKM'),
-            stationInsp: gv('sum_stationInsp'), rrInsp: gv('sum_rrInsp'),
-            lobbyInsp: gv('sum_lobbyInsp'), ambushTotal: gv('sum_ambushTotal'),
-            derailment: gv('sum_derailment'), shunting: gv('sum_shunting'),
-            locoFailure: gv('sum_locoFailure'), signalPutBack: gv('sum_signalPutBack'),
+            lcDay: gv('sum_lcDay'), lcNight: gv('sum_lcNight'),
+            stationInspDay: gv('sum_stationInspDay'), stationInspNight: gv('sum_stationInspNight'), rrInspDay: gv('sum_rrInspDay'), rrInspNight: gv('sum_rrInspNight'),
+            lobbyInspDay: gv('sum_lobbyInspDay'), lobbyInspNight: gv('sum_lobbyInspNight'), ambushTotalDay: gv('sum_ambushTotalDay'), ambushTotalNight: gv('sum_ambushTotalNight'),
+            derailment: gv('sum_derailment'), shuntingDay: gv('sum_shuntingDay'), shuntingNight: gv('sum_shuntingNight'),
+            locoFailureDay: gv('sum_locoFailureDay'), locoFailureNight: gv('sum_locoFailureNight'), signalPutBack: gv('sum_signalPutBack'),
             cmsIrr: gv('sum_cmsIrr'), cmsAtten: gv('sum_cmsAtten'),
             goodsBD: gv('sum_goodsBD'), goodsBN: gv('sum_goodsBN'),
             coachBD: gv('sum_coachBD'), coachBN: gv('sum_coachBN'),
@@ -1618,9 +1645,9 @@ function hideSubmitOverlay() {
 }
 
 // ═══════════════════════════════════════════════════════════
-async function submitToGoogleSheets() {
+async function submitToGoogleSheets(asNew) {
     // ── Guard: already submitted ───────────────────────────
-    if (dataSubmitted) {
+    if (dataSubmitted && !editRef) {
         showMsg('⚠️ Data Already Submitted! You cannot submit again.', 'error');
         return;
     }
@@ -1700,14 +1727,25 @@ async function submitToGoogleSheets() {
         Overdue_Reason     : data.summary.overdueReason,
         Level_Crossing_Day : data.summary.lcDay,
         Level_Crossing_Night: data.summary.lcNight,
-        Level_Crossing_KM  : data.summary.lcKM,
-        Station_Inspection : data.summary.stationInsp,
-        Running_Room_Insp  : data.summary.rrInsp,
-        Lobby_Inspection   : data.summary.lobbyInsp,
-        Ambush_Check_Total : data.summary.ambushTotal,
+        Station_Inspection : dayNightTotal(data.summary.stationInspDay, data.summary.stationInspNight),
+        Station_Inspection_Day : data.summary.stationInspDay,
+        Station_Inspection_Night : data.summary.stationInspNight,
+        Running_Room_Insp  : dayNightTotal(data.summary.rrInspDay, data.summary.rrInspNight),
+        Running_Room_Insp_Day : data.summary.rrInspDay,
+        Running_Room_Insp_Night : data.summary.rrInspNight,
+        Lobby_Inspection   : dayNightTotal(data.summary.lobbyInspDay, data.summary.lobbyInspNight),
+        Lobby_Inspection_Day : data.summary.lobbyInspDay,
+        Lobby_Inspection_Night : data.summary.lobbyInspNight,
+        Ambush_Check_Total : dayNightTotal(data.summary.ambushTotalDay, data.summary.ambushTotalNight),
+        Ambush_Check_Total_Day : data.summary.ambushTotalDay,
+        Ambush_Check_Total_Night : data.summary.ambushTotalNight,
         Derailment_Attended: data.summary.derailment,
-        Shunting_Monitoring: data.summary.shunting,
-        Loco_Failure_Attended: data.summary.locoFailure,
+        Shunting_Monitoring: dayNightTotal(data.summary.shuntingDay, data.summary.shuntingNight),
+        Shunting_Monitoring_Day : data.summary.shuntingDay,
+        Shunting_Monitoring_Night : data.summary.shuntingNight,
+        Loco_Failure_Attended: dayNightTotal(data.summary.locoFailureDay, data.summary.locoFailureNight),
+        Loco_Failure_Attended_Day : data.summary.locoFailureDay,
+        Loco_Failure_Attended_Night : data.summary.locoFailureNight,
         Signal_Put_Back    : data.summary.signalPutBack,
         CMS_Irregularities : data.summary.cmsIrr,
         CMS_Attentions     : data.summary.cmsAtten,
@@ -1763,6 +1801,11 @@ async function submitToGoogleSheets() {
     };
 
     flatData.Submission_ID = 'S' + Date.now() + Math.random().toString(36).slice(2,8);
+    if (editRef && !asNew) {   // correction: overwrite the reloaded row
+        Object.assign(flatData, { action: 'update', row: editRef.row, Orig_Stamp: editRef.stamp, Orig_CLI: editRef.cli,
+            Ambush_Types: JSON.stringify(AMBUSH_TYPES),
+            Ambush_Detail_Rows: JSON.stringify(data.ambush.filter(a => a.count || a.abnormality || a.action)) });
+    }
 
     const bodyStr = new URLSearchParams(flatData).toString();
     const postOpts = {
@@ -1786,7 +1829,9 @@ async function submitToGoogleSheets() {
             if (result.status === 'success') {
                 dataSubmitted = true;
                 lastSubmittedRow = result.row || null;
-                showSubmitOverlay('success');
+                if (asNew) { endCorrection(); showSubmitOverlay('success', 'Saved in a new row. The original report was not changed.', 'Saved as New Data!'); }
+                else if (editRef) { editRef.row = result.row; editRef.cli = data.cliName; showSubmitOverlay('success', 'The existing row in the sheet was updated. Generate PDF again to replace the old PDF link.', 'Correction saved!'); }
+                else showSubmitOverlay('success');
             } else {
                 console.error('Server error:', result);
                 showSubmitOverlay('error', 'Server error: ' + (result.message || 'unknown') + ' — a draft file was downloaded so nothing is lost.');
@@ -1798,6 +1843,7 @@ async function submitToGoogleSheets() {
         // 2) Reply unreadable → send once more in no-cors mode ONLY if the first call never reached the server
         //    (cannot be known), so we do NOT resend; we just tell the user to verify.
         dataSubmitted = true;
+        if (asNew) endCorrection();
         showSubmitOverlay('warn', 'Sent, but the browser could not confirm. Please check the MCDO sheet for a new row.');
     } catch (err) {
         console.error('Google Sheets submission error:', err);
@@ -1838,6 +1884,7 @@ function handleDraftUpload(event) {
             sv('sig_date', toInputDate(d.signature?.date));
             sv('ambushGrandTotal', d.ambushGrandTotal);
             sv('a2_sigName', d.a2Signature?.name); sv('a2_sigDate', toInputDate(d.a2Signature?.date));
+            syncAllSigDropdowns();
 
             // Restore ambush rows
             if(d.ambush && d.ambush.length){
@@ -2094,10 +2141,10 @@ function generatePDF(silent) {
     const c3=[
         ['Overdue Category A',s.overdueA],['Overdue Category B',s.overdueB],['Overdue Category C',s.overdueC],
         ['Overdue Reason',s.overdueReason],'hr',
-        ['Level Crossing (Day)',s.lcDay],['Level Crossing (Night)',s.lcNight],['Level Crossing KM',s.lcKM],'hr',
-        ['Station Inspection',s.stationInsp],['Running Room Inspection',s.rrInsp],['Lobby Inspection',s.lobbyInsp],
-        ['Ambush Check (Total)',s.ambushTotal],['Derailment/Accident/Unusual Attended',s.derailment],
-        ['Shunting Monitoring',s.shunting],['Loco Failure Attended',s.locoFailure],
+        ['Level Crossing (Day)',s.lcDay],['Level Crossing (Night)',s.lcNight],'hr',
+        ['Station Inspection (Day / Night)',dayNightText(s.stationInspDay, s.stationInspNight)],['Running Room Inspection (Day / Night)',dayNightText(s.rrInspDay, s.rrInspNight)],['Lobby Inspection (Day / Night)',dayNightText(s.lobbyInspDay, s.lobbyInspNight)],
+        ['Ambush Check (Total) (Day / Night)',dayNightText(s.ambushTotalDay, s.ambushTotalNight)],
+        ['Shunting Monitoring (Day / Night)',dayNightText(s.shuntingDay, s.shuntingNight)],['Loco Failure Attended (Day / Night)',dayNightText(s.locoFailureDay, s.locoFailureNight)],['Derailment/Accident/Unusual Attended',s.derailment],
         ['No. of Signal Put Back O/A of Train',s.signalPutBack],['No. of Irregularities (CMS)',s.cmsIrr],
         ['No. of Attentions',s.cmsAtten],
     ];
@@ -2406,12 +2453,17 @@ function syncSigFromSelect() {
 }
 
 function syncAllSigDropdowns() {
-    const val = document.getElementById('cliName').value;
-    ['sig_cliName','a2_sigName'].forEach(id => {
-        const el = document.getElementById(id);
-        if(el && val) el.value = val;
+    // page 1 top fields -> signature cards (CLI name, HQ, date)
+    const links = { cliName:['sig_cliName','a2_sigName'], hq:['sig_hq'], submissionDate:['sig_date','a2_sigDate'] };
+    Object.keys(links).forEach(src => {
+        const from = document.getElementById(src);
+        if (!from) return;
+        links[src].forEach(id => { const el = document.getElementById(id); if (el) el.value = from.value; });
     });
 }
+['input','change'].forEach(type => document.addEventListener(type, e => {
+    if (e.target && ['cliName','hq','submissionDate'].includes(e.target.id)) syncAllSigDropdowns();
+}));
 
 // ── INIT ──────────────────────────────────────────────────
 // ═══════════════════════════════════════════════════════════
@@ -2464,6 +2516,7 @@ function setAutoSaveStatus(state, text) {
 }
 
 function performAutoSave() {
+    if (editRef) return;   // never overwrite the unsent draft while correcting an old report
     try {
         setAutoSaveStatus('saving', 'Saving...');
         const data = collectAllData();
@@ -2580,30 +2633,12 @@ function loadAutoSaveDraft() {
             }
         }
 
-        if (d.activities && d.activities.length) {
-            const tbody = document.getElementById('actBody');
-            if (tbody) {
-                tbody.innerHTML = '';
-                d.activities.forEach(function(r, i) {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = '<td>'+(i+1)+'</td><td><input type="text" class="act-name" value="'+(r.name||'')+'" style="min-width:130px;"></td><td><input type="date" class="act-date" value="'+(toInputDate(r.date||''))+'" style="width:130px;"></td><td><input type="text" class="act-place" value="'+(r.place||'')+'" style="width:70px;"></td><td><input type="text" class="act-remark" value="'+(r.remark||'')+'" style="min-width:100px;"></td><td><button onclick="deleteRow(this)" style="background:#e74c3c;color:#fff;border:none;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:11px;">X</button></td>';
-                    tbody.appendChild(tr);
-                });
-            }
-        }
-
-        if (d.drives && d.drives.length) {
-            const tbody = document.getElementById('driveBody');
-            if (tbody) {
-                tbody.innerHTML = '';
-                d.drives.forEach(function(r, i) {
-                    const tr = document.createElement('tr');
-                    const sel2 = '<option value="">-</option><option'+(r.status==='Done'?' selected':'')+'>Done</option><option'+(r.status==='Pending'?' selected':'')+'>Pending</option><option'+(r.status==='Ongoing'?' selected':'')+'>Ongoing</option>';
-                    tr.innerHTML = '<td>'+(i+1)+'</td><td><textarea class="drive-desc" rows="2" style="width:100%;min-width:200px;">'+(r.desc||'')+'</textarea></td><td><select class="drive-status" style="width:80px;">'+sel2+'</select></td><td><button onclick="deleteRow(this)" style="background:#e74c3c;color:#fff;border:none;border-radius:4px;padding:3px 8px;cursor:pointer;font-size:11px;">X</button></td>';
-                    tbody.appendChild(tr);
-                });
-            }
-        }
+        [['actBody', d.activities, createActivityRow], ['driveBody', d.drives, createDriveRow]].forEach(function(t) {
+            const tbody = document.getElementById(t[0]);
+            if (!tbody || !t[1] || !t[1].length) return;
+            tbody.innerHTML = '';
+            for (var i = 0; i < Math.max(t[1].length, 5); i++) tbody.appendChild(t[2](i + 1, t[1][i] || {}));
+        });
 
         const now = new Date();
         const t = now.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
@@ -2644,6 +2679,7 @@ document.addEventListener('DOMContentLoaded',function(){
     // Small delay ensures all table builds are flushed to DOM before restore
     setTimeout(function() {
         loadAutoSaveDraft();
+        syncAllSigDropdowns();
         startAutoSave();
     }, 50);
 });
@@ -2652,5 +2688,223 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="submitOverlay" role="alertdialog" aria-live="assertive">
   <div class="so-card" id="soCard"></div>
 </div>
+<script>
+// ── RELOAD MCDO: load a saved report from the Google Sheet and save corrections ──
+let editRef = null;          // {row, stamp, cli} of the report being corrected
+(function(){
+    const $ = id => document.getElementById(id);
+    const nk = s => String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+    let reports = [];
+
+    const css = document.createElement('style');
+    css.textContent = '.reload-btn{background:#6a1b9a;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-weight:bold;cursor:pointer}'
+      + '#reloadBox{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:9000}'
+      + '#reloadBox .rb{background:#fff;border-radius:10px;padding:20px;width:min(420px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.3)}'
+      + '#reloadBox h3{margin:0 0 12px;color:#1a237e}#reloadBox label{display:block;font-weight:bold;font-size:12px;margin:10px 0 4px}'
+      + '#reloadBox select{width:100%;padding:8px}#reloadBox .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}'
+      + '#editBanner{display:none;background:#fff3cd;border:2px solid #f0a500;border-radius:6px;padding:8px 12px;margin:8px 0;font-weight:bold}';
+    document.head.appendChild(css);
+
+    const box = document.createElement('div');
+    box.id = 'reloadBox';
+    box.innerHTML = '<div class="rb"><h3>🔄 Reload MCDO</h3><div id="rbMsg"></div>'
+      + '<label for="rbCli">CLI Name</label><select id="rbCli"></select>'
+      + '<label for="rbMonth">Month</label><select id="rbMonth"></select>'
+      + '<div id="rbPickWrap"><label for="rbPick">Saved report</label><select id="rbPick"></select></div>'
+      + '<div class="row"><button type="button" id="rbCancel">Cancel</button><button type="button" class="reload-btn" id="rbLoad">Load</button></div></div>';
+    document.body.appendChild(box);
+    const banner = document.createElement('div');
+    banner.id = 'editBanner';
+    $('autosave-bar').after(banner);
+
+    const addBtn = (parent, before) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'reload-btn'; b.textContent = '🔄 Reload MCDO'; b.onclick = openReload;
+        parent.insertBefore(b, before);
+    };
+    document.querySelectorAll('.button-group').forEach(g => {
+        const n = document.createElement('button');
+        n.type = 'button'; n.className = 'reload-btn save-new-btn'; n.textContent = '➕ Save as New Data';
+        n.style.display = 'none'; n.style.background = '#00695c';
+        n.onclick = () => {
+            if (confirm('Save everything in the form as a NEW row?\nThe original report will stay as it is.')) submitToGoogleSheets(true);
+        };
+        g.querySelector('.submit-btn').after(n);
+    });
+    addBtn($('autosave-bar'), $('autosave-bar').querySelector('.clear-draft-btn'));
+    document.querySelectorAll('.button-group').forEach(g => addBtn(g, g.querySelector('.submit-btn')));
+
+    async function ask(params) {
+        const q = new URLSearchParams(Object.assign({ sheet: SHEET_TAB_NAME, spreadsheetId: SPREADSHEET_ID, t: Date.now() }, params));
+        const r = await fetch(GOOGLE_SHEET_URL + '?' + q);
+        return JSON.parse(await r.text());
+    }
+    function fill(sel, items, first) {
+        sel.innerHTML = '';
+        if (first) sel.add(new Option(first, ''));
+        items.forEach(i => sel.add(new Option(i[1], i[0])));
+    }
+    const matches = () => reports.filter(r => r.cli === $('rbCli').value && r.month === $('rbMonth').value);
+    function onCli() {
+        const months = [...new Set(reports.filter(r => r.cli === $('rbCli').value).map(r => r.month))];
+        fill($('rbMonth'), months.map(m => [m, m]), '— Select Month —');
+        onMonth();
+    }
+    function onMonth() {
+        const m = matches().slice().reverse();   // newest first
+        fill($('rbPick'), m.map(r => [r.row, 'Date ' + r.date + '  (saved ' + r.stamp + ')']));
+        $('rbPickWrap').style.display = m.length > 1 ? 'block' : 'none';
+        $('rbLoad').disabled = !m.length;
+    }
+    $('rbCli').onchange = onCli;
+    $('rbMonth').onchange = onMonth;
+    $('rbCancel').onclick = () => box.style.display = 'none';
+
+    async function openReload() {
+        box.style.display = 'flex';
+        reports = []; fill($('rbCli'), []); onCli();
+        $('rbMsg').textContent = '⏳ Reading saved reports from Google Sheet…';
+        try {
+            const res = await ask({ action: 'list' });
+            if (!res.reports) { $('rbMsg').textContent = res.message && res.status === 'error' ? res.message : '❌ The Apps Script is an old version. Deploy v3.4 (New version) and try again.'; return; }
+            reports = res.reports;
+            fill($('rbCli'), [...new Set(reports.map(r => r.cli))].sort().map(c => [c, c]), '— Select CLI Name —');
+            onCli();
+            $('rbMsg').textContent = reports.length ? '' : 'No saved reports found.';
+        } catch (e) { console.error(e); $('rbMsg').textContent = '❌ Could not read the sheet. Check internet and script deployment.'; }
+    }
+
+    $('rbLoad').onclick = async () => {
+        const pick = matches().find(r => String(r.row) === $('rbPick').value);
+        if (!pick) return;
+        if (!confirm('Load this report? Anything typed in the form now will be replaced.')) return;
+        if (!editRef) performAutoSave();      // keep the unsent draft safe
+        $('rbMsg').textContent = '⏳ Loading…';
+        $('rbLoad').disabled = true;
+        try {
+            const res = await ask({ action: 'load', row: pick.row, stamp: pick.stamp, cli: pick.cli });
+            if (res.status !== 'success') { $('rbMsg').textContent = '❌ ' + res.message; return; }
+            editRef = { row: res.row, stamp: pick.stamp, cli: pick.cli };
+            const missed = fillForm(res.data);
+            lastSubmittedRow = res.row;
+            dataSubmitted = false;             // PDF only after the correction is saved
+            box.style.display = 'none';
+            document.querySelectorAll('.submit-btn').forEach(b => b.textContent = '💾 Save Correction');
+            banner.innerHTML = '';
+            banner.append('✏️ Correcting: ' + pick.cli + ' — ' + pick.month + '. Change what is wrong, then press Save Correction. ');
+            const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Cancel correction';
+            x.onclick = () => location.reload();
+            banner.appendChild(x);
+            if (missed.length) banner.append(' ⚠️ Could not show these sheet values, re-enter them or they will be saved blank: ' + missed.join(', '));
+            banner.style.display = 'block';
+            document.querySelectorAll('.save-new-btn').forEach(b => b.style.display = '');
+            switchPage(1);
+        } catch (e) { console.error(e); $('rbMsg').textContent = '❌ Loading failed. Try again.'; }
+        finally { $('rbLoad').disabled = false; }
+    };
+
+    // leave correction mode (after the data was saved as a new row)
+    window.endCorrection = function() {
+        editRef = null;
+        banner.style.display = 'none';
+        document.querySelectorAll('.save-new-btn').forEach(b => b.style.display = 'none');
+        document.querySelectorAll('.submit-btn').forEach(b => b.textContent = '✅ Submit');
+    };
+
+    // ── sheet row -> form ──
+    function fillForm(d) {
+        const get = h => d[nk(h)] !== undefined ? d[nk(h)] : '';
+        const missed = [];
+        const put = (el, v, label) => {
+            if (!el) return;
+            if (el.type === 'date') el.value = toInputDate(v);
+            else {
+                if (el.tagName === 'SELECT' && v && !Array.from(el.options).some(o => o.value === v)) el.add(new Option(v, v));
+                el.value = v;
+            }
+            if (v && !el.value) missed.push(label + ' = ' + v);
+        };
+        const set = (id, header) => put($(id), get(header), header);
+
+        set('cliName','CLI Name'); set('hq','HQ'); set('monthYear','Month'); set('submissionDate','Date of Submission');
+        const S = {
+            lpAllottedTotal:'LP Allotted Total', lpAllottedA:'LP Allotted Cat A', lpAllottedB:'LP Allotted Cat B', lpAllottedC:'LP Allotted Cat C',
+            lpFPITotal:'LP FPI Total', lpFPIA:'LP FPI Cat A', lpFPIB:'LP FPI Cat B', lpFPIC:'LP FPI Cat C',
+            nonAssignLP:'Non-Assign LP Monitored', gradingChanged:'Grading Changed During Month',
+            alpAllotted:'ALPs Allotted', alpFPI:'ALPs FPI Done', alpCounselled:'ALPs Counselled', alpBalance:'ALPs Balance', shunterAssigned:'LP (Shunter) Assigned',
+            mailDay:'Mail/Exp/Passenger Monitored Day', mailNight:'Mail/Exp/Passenger Monitored Night', mailKM:'Mail/Passenger Total KM',
+            goodsDay:'Goods Train Monitored Day', goodsNight:'Goods Train Monitored Night', goodsKM:'Goods Train Total KM',
+            lpsMonitored:'Assigned LPS Monitored', spmDone:'SPM Done (Summary)', cvvrsDone:'CVVRS Done (Summary)',
+            overdueA:'Overdue Cat A', overdueB:'Overdue Cat B', overdueC:'Overdue Cat C', overdueReason:'Overdue Reason',
+            lcDay:'Level Crossing Day', lcNight:'Level Crossing Night',
+            stationInspDay:'Station Inspection Day', stationInspNight:'Station Inspection Night',
+            rrInspDay:'Running Room Inspection Day', rrInspNight:'Running Room Inspection Night',
+            lobbyInspDay:'Lobby Inspection Day', lobbyInspNight:'Lobby Inspection Night',
+            ambushTotalDay:'Ambush Check Total Day', ambushTotalNight:'Ambush Check Total Night',
+            shuntingDay:'Shunting Monitoring Day', shuntingNight:'Shunting Monitoring Night',
+            locoFailureDay:'Loco Failure Attended Day', locoFailureNight:'Loco Failure Attended Night',
+            derailment:'Derailment/Accident/Unusual Attended', signalPutBack:'Signal Put Back O/A of Train',
+            cmsIrr:'Irregularities (CMS)', cmsAtten:'Attentions (CMS)',
+            goodsBD:'Goods Breakdown Day', goodsBN:'Goods Breakdown Night', coachBD:'Coaching Breakdown Day', coachBN:'Coaching Breakdown Night'
+        };
+        Object.keys(S).forEach(k => set('sum_' + k, S[k]));
+        // older reports have only a combined total (no Day/Night): show it to the user
+        [['stationInsp','Station Inspection'],['rrInsp','Running Room Inspection'],['lobbyInsp','Lobby Inspection'],
+         ['ambushTotal','Ambush Check Total (Summary)'],['shunting','Shunting Monitoring'],['locoFailure','Loco Failure Attended']].forEach(p => {
+            const base = p[1].replace(' (Summary)','');
+            if (get(p[1]) && !get(base + ' Day') && !get(base + ' Night')) missed.push(p[1] + ' total ' + get(p[1]) + ' (split into Day/Night)');
+        });
+        set('spm_count','SPM Count (Detail Table)'); set('spm_remark','SPM Remark');
+        set('cvvrs_count','CVVRS Count (Detail Table)'); set('cvvrs_remark','CVVRS Remark');
+
+        // detail tables: one sheet cell per column, one line per table row
+        function table(bodyId, cols, min, make) {
+            const lists = cols.map(c => get(c[1]) === '' ? [] : get(c[1]).split('\n'));
+            const n = Math.max(0, ...lists.map(l => l.length));
+            const body = $(bodyId); body.innerHTML = '';
+            for (let i = 0; i < Math.max(n, min); i++) {
+                const tr = make(i + 1, {});
+                cols.forEach((c, j) => {
+                    const el = tr.querySelector(c[0]), v = lists[j][i] || '';
+                    if (i < n) put(el, v, c[1] + ' row ' + (i + 1));
+                });
+                body.appendChild(tr);
+            }
+        }
+        table('lpBody', [['.lp-grade','LP Grade'],['.lp-name','Assigned LP Name'],['.lp-fp','LP Date of FP'],['.lp-lobby','LP Date of Lobby Counselling'],
+            ['.lp-alpname','Assigned ALP/LPS Name'],['.lp-alpfp','ALP Date of FP'],['.lp-alplobby','ALP Date of Lobby Counselling']], 10, createLPRow);
+        table('beatBody', [['.beat-date','Beat Date'],['.beat-lp','Beat LP Name'],['.beat-loco','Beat Loco No'],['.beat-train','Beat Train No'],
+            ['.beat-from','Beat From'],['.beat-to','Beat To'],['.beat-abnorm','Beat Abnormality']], 15, (i, r) => createBeatRow(r));
+        table('spmDetailBody', [['.spm-date','SPM/CVVRS Date'],['.spm-lp','SPM/CVVRS LP / HQ'],['.spm-loco','SPM/CVVRS Loco No'],['.spm-train','SPM/CVVRS Train No'],
+            ['.spm-from','SPM/CVVRS From'],['.spm-to','SPM/CVVRS To'],['.spm-type','SPM/CVVRS Type'],['.spm-abnorm','SPM/CVVRS Abnormality']], 20, (i, r) => createSPMRow(r));
+        table('actBody', [['.act-desc','Activity / Event'],['.act-date','Activity Date'],['.act-place','Activity Place'],['.act-remark','Activity Remarks']], 5, createActivityRow);
+        table('driveBody', [['.drive-desc','Special Drive Description'],['.drive-status','Special Drive Status']], 5, createDriveRow);
+        calcSPMCounts();
+        // leave "No. of SPM/CVVRS Done" automatic if it was only the table count
+        if ($('sum_spmDone').value === $('spmRowCount').value) $('sum_spmDone').value = '';
+        if ($('sum_cvvrsDone').value === $('cvvrsRowCount').value) $('sum_cvvrsDone').value = '';
+
+        const lines = h => get(h).split('\n');
+        const abn = lines('Ambush Abnormalities Found'), act = lines('Ambush Action Taken');
+        const after = (list, type) => { const l = list.find(x => x.indexOf(type + ': ') === 0); return l ? l.slice(type.length + 2) : 'Nil'; };
+        document.querySelectorAll('#ambushBody tr').forEach((tr, i) => {
+            const t = AMBUSH_TYPES[i];
+            put(tr.querySelector('.amb-count'), get(t), t);
+            tr.querySelector('.amb-abnorm').value = after(abn, t);
+            tr.querySelector('.amb-action').value = after(act, t);
+        });
+        calcAmbushTotal();
+        if (get('Ambush Grand Total') !== '') set('ambushGrandTotal','Ambush Grand Total');
+
+        // signature pictures are not stored in the sheet: clear the previous one
+        [['sigImg','sigPreview','sigFile'],['a2SigImg','a2SigPreview','a2_sigFile']].forEach(s => {
+            $(s[0]).removeAttribute('src'); $(s[1]).style.display = 'none'; $(s[2]).value = '';
+        });
+        syncAllSigDropdowns();
+        syncPage2Headers();
+        return missed;
+    }
+})();
+</script>
 </body>
 </html>
