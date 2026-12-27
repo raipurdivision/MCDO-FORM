@@ -2906,5 +2906,145 @@ let editRef = null;          // {row, stamp, cli} of the report being corrected
     }
 })();
 </script>
+<script>
+// ── UPLOAD EXCEL FORM (MCDO_Excel_Form.xlsx): fills both pages, nothing is saved until Submit ──
+(function(){
+    const $ = id => document.getElementById(id);
+    const file = document.createElement('input');
+    file.type = 'file'; file.accept = '.xlsx,.xls'; file.id = 'mcdoExcelInput'; file.style.display = 'none';
+    document.body.appendChild(file);
+    document.querySelectorAll('.button-group').forEach(g => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'reload-btn'; b.style.background = '#1d6f42';
+        b.textContent = '📥 Upload Excel Form'; b.onclick = () => file.click();
+        g.insertBefore(b, g.querySelector('.submit-btn'));
+    });
+
+    file.onchange = () => {
+        const f = file.files[0]; if (!f) return;
+        file.value = '';
+        if (typeof XLSX === 'undefined') { alert('Excel reader did not load. Check the internet connection and reload the page.'); return; }
+        const rd = new FileReader();
+        rd.onload = e => {
+            try { load(XLSX.read(new Uint8Array(e.target.result), { type: 'array' })); }
+            catch (err) { console.error(err); alert('Could not read the Excel file: ' + err.message); }
+        };
+        rd.readAsArrayBuffer(f);
+    };
+
+    function load(wb) {
+        const fields = {}, tables = {};
+        const txt = v => String(v === undefined || v === null ? '' : v).trim();
+        ['Page 1', 'Page 2'].forEach(name => {
+            const ws = wb.Sheets[name]; if (!ws) return;
+            const range = XLSX.utils.decode_range(ws['!ref']); range.s = { r: 0, c: 0 };
+            let open = null;
+            XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true, range }).forEach(row => {
+                const key = txt(row[0]);
+                if (key.indexOf('t:') === 0) { open = key.slice(2); tables[open] = []; }
+                else if (key.indexOf('end:') === 0) open = null;
+                else if (open) tables[open].push(row);
+                else if (key.indexOf('f:') === 0) fields[key.slice(2)] = row[4];
+                else if (key.indexOf('dn:') === 0) { const k = key.split(':'); fields[k[1]] = row[4]; fields[k[2]] = row[5]; }
+            });
+        });
+        if (!('cliName' in fields) || !tables.lp || !tables.ambush) { alert('This is not the MCDO Excel form. Use MCDO_Excel_Form.xlsx and keep its hidden column A.'); return; }
+        if (txt(fields.cliName) === '' && !confirm('CLI Name is empty in this Excel file. Load it anyway?')) return;
+
+        const problems = [];
+        // Excel date (number) or typed DD/MM/YYYY  ->  yyyy-mm-dd
+        function isoDate(v) {
+            let d, m, y, x;
+            if (typeof v === 'number') { const p = XLSX.SSF.parse_date_code(v); if (p) { d = p.d; m = p.m; y = p.y; } }
+            else if ((x = txt(v).match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/))) { d = +x[1]; m = +x[2]; y = +x[3]; if (y < 100) y += 2000; }
+            else if ((x = txt(v).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+            const t = new Date(y, m - 1, d);
+            if (!y || t.getMonth() !== m - 1 || t.getDate() !== d) return '';
+            return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        }
+        function put(el, v, label) {
+            if (!el) return;
+            const s = txt(v);
+            if (el.type === 'date') el.value = s ? isoDate(v) : '';
+            else if (el.tagName === 'SELECT') {
+                const o = Array.from(el.options).find(o => o.value.toUpperCase() === s.toUpperCase());
+                el.value = o ? o.value : '';
+                if (!o) el.selectedIndex = 0;
+                if (s && !o) problems.push(label + ': "' + s + '" is not in the list');
+                return;
+            }
+            else el.value = s;
+            if (s && !el.value) problems.push(label + ': "' + s + '" is not a valid ' + (el.type === 'date' ? 'date (DD/MM/YYYY)' : 'number'));
+        }
+
+        // leave correction mode: an uploaded Excel file is always a new report
+        if (editRef) endCorrection();
+        dataSubmitted = false; lastSubmittedRow = null;
+        const sameCli = $('cliName').value === txt(fields.cliName);
+        if (!sameCli && $('cliName').value) {   // another CLI's signature picture must not carry over
+            [['sigImg','sigPreview','sigFile'],['a2SigImg','a2SigPreview','a2_sigFile']].forEach(s => {
+                $(s[0]).removeAttribute('src'); $(s[1]).style.display = 'none'; $(s[2]).value = '';
+            });
+        }
+
+        const labels = { cliName: 'Name of CLI', hq: 'HQ', monthYear: 'Month', submissionDate: 'Date of Submission' };
+        document.querySelectorAll('[id^="sum_"]').forEach(el => put(el, fields[el.id], el.getAttribute('aria-label') || el.id.slice(4)));
+        Object.keys(labels).forEach(id => put($(id), fields[id], labels[id]));
+        if (!txt(fields.submissionDate)) $('submissionDate').value = isoDate(new Date().toLocaleDateString('en-GB'));
+        ['cliName','hq','monthYear'].forEach(id => { if (!$(id).value) problems.push(labels[id] + ' is missing'); });
+
+        // detail tables: columns = [selector, sheet column index, heading]
+        function table(name, bodyId, cols, min, make) {
+            const rows = (tables[name] || []).filter(r => cols.some(c => txt(r[c[1]]) !== '' && !(c[2] === 'Abnormality' && txt(r[c[1]]) === 'Nil')));
+            const body = $(bodyId); body.innerHTML = '';
+            for (let i = 0; i < Math.max(rows.length, min); i++) {
+                const tr = make(i + 1, {});
+                if (i < rows.length) cols.forEach(c => {
+                    let v = rows[i][c[1]];
+                    if (c[2] === 'Abnormality' && txt(v) === '') v = 'Nil';
+                    if (c[0] === '.drive-status' && txt(v) === '') v = 'ONGOING';
+                    put(tr.querySelector(c[0]), v, name.toUpperCase() + ' row ' + (i + 1) + ' ' + c[2]);
+                });
+                body.appendChild(tr);
+            }
+            return rows.length;
+        }
+        const nLP = table('lp', 'lpBody', [['.lp-grade',2,'Grade'],['.lp-name',3,'LP name'],['.lp-fp',4,'LP FP date'],['.lp-lobby',5,'LP counselling date'],
+            ['.lp-alpname',6,'ALP name'],['.lp-alpfp',7,'ALP FP date'],['.lp-alplobby',8,'ALP counselling date']], 10, createLPRow);
+        const nBeat = table('beat', 'beatBody', [['.beat-date',1,'date'],['.beat-lp',2,'LP'],['.beat-loco',3,'loco'],['.beat-train',4,'train'],
+            ['.beat-from',5,'from'],['.beat-to',6,'to'],['.beat-abnorm',7,'Abnormality']], 15, (i, r) => createBeatRow(r));
+        table('act', 'actBody', [['.act-desc',2,'activity'],['.act-date',3,'date'],['.act-place',4,'place'],['.act-remark',5,'remarks']], 5, createActivityRow);
+        table('drive', 'driveBody', [['.drive-desc',2,'description'],['.drive-status',3,'status']], 5, createDriveRow);
+        const nSpm = table('spm', 'spmDetailBody', [['.spm-date',1,'date'],['.spm-lp',2,'LP / HQ'],['.spm-loco',3,'loco'],['.spm-train',4,'train'],
+            ['.spm-from',5,'from'],['.spm-to',6,'to'],['.spm-type',7,'type'],['.spm-abnorm',8,'Abnormality']], 20, (i, r) => createSPMRow(r));
+        calcSPMCounts();
+
+        document.querySelectorAll('#ambushBody tr').forEach((tr, i) => {
+            const t = AMBUSH_TYPES[i];
+            const r = tables.ambush.find(r => txt(r[2]) === t) || [];
+            put(tr.querySelector('.amb-count'), r[3], t);
+            tr.querySelector('.amb-abnorm').value = txt(r[4]) || 'Nil';
+            tr.querySelector('.amb-action').value = txt(r[5]) || 'Nil';
+            const c = txt(r[3]); if (c && !/^\d+$/.test(c)) problems.push(t + ': No. of Ambush "' + c + '" is not a number');
+        });
+        calcAmbushTotal();
+
+        syncAllSigDropdowns(); syncPage2Headers(); switchPage(1); performAutoSave();
+
+        if (problems.length) {
+            alert('Excel loaded, but please correct these before submitting:\n\n• ' + problems.slice(0, 15).join('\n• ') + (problems.length > 15 ? '\n…and ' + (problems.length - 15) + ' more' : ''));
+            return;
+        }
+        // load only: nothing is saved until the user presses Submit
+        setTimeout(() => alert('Excel loaded:\n' + $('cliName').value + ' — ' + $('monthYear').value + '\nLP rows: ' + nLP + ', Beats: ' + nBeat + ', SPM/CVVRS: ' + nSpm
+            + '\n\nNot saved yet. Check the form, then press Submit.'), 100);
+    }
+})();
+</script>
+<style>
+/* all action buttons in one row */
+.button-group{display:flex !important;flex-direction:row !important;flex-wrap:nowrap !important;justify-content:safe center;align-items:stretch;gap:6px !important;overflow-x:auto;padding-bottom:10px !important}
+.button-group button{flex:1 1 0 !important;width:auto !important;min-width:96px !important;margin:0 !important;padding:9px 6px !important;font-size:11px !important;letter-spacing:0 !important;line-height:1.25;white-space:normal}
+</style>
 </body>
 </html>
